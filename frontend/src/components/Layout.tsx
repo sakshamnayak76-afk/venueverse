@@ -32,6 +32,13 @@ export default function Layout() {
                 </NavLink>
               </li>
             ))}
+            {user?.role === 'admin' && (
+              <li>
+                <NavLink to="/admin" className={({ isActive }) => `rounded-md px-3 py-1.5 transition ${isActive ? 'bg-panel text-white' : 'text-muted hover:text-white'}`}>
+                  Admin
+                </NavLink>
+              </li>
+            )}
             <li>
               <Link
                 to={pathname === '/signin' ? '/signin' : `/signin?next=${encodeURIComponent(pathname)}`}

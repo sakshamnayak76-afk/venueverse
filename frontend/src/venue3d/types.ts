@@ -1,12 +1,13 @@
 // Shape of /public/venues/<venueId>.layout.json, written by venues/generators/bowl.py.
 
-export type Ring = { tier: string; a: number; b: number; y: number; depth: number }
+export type Ring = { tier: string; level: number; a: number; b: number; y: number; depth: number }
 
 export type Section = {
   id: string
   name: string
   level: number
   tier: string // matches an event price tier name, e.g. "Lower"
+  premium?: boolean // courtside, pavilion, corporate boxes: drawn in orange
   seatCount: number
   center?: [number, number, number]
   camera?: { position: [number, number, number]; target: [number, number, number] }
@@ -22,7 +23,7 @@ export type VenueLayout = {
   capacity: number
   capacitySource: string
   seatTotal: number
-  field: { name: string; length: number; width: number; apron: number; source: string }
+  field: { kind?: 'basketball' | 'cricket'; name: string; length: number; width: number; apron: number; source: string }
   shapePower: number
   rings: Ring[]
   sections: Section[]

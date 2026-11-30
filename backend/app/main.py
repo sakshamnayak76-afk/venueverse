@@ -5,8 +5,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
-from app.api.v1 import agent, auth, bookings, catalog, health, holds, payments
+from app.api.v1 import admin, agent, auth, bookings, catalog, health, holds, payments
 from app.core.config import settings
 from app.db import SessionLocal
 from app.services.booking_service import expire_holds
@@ -40,6 +41,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
 
+# Compress big responses (a stadium layout is ~5 MB of JSON, ~1 MB compressed).
+app.add_middleware(GZipMiddleware, minimum_size=2048)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -48,5 +51,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (health, catalog, auth, holds, payments, bookings, agent):
+for module in (health, catalog, auth, holds, payments, bookings, agent, admin):
     app.include_router(module.router, prefix="/api/v1")

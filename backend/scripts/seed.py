@@ -13,7 +13,7 @@ import json
 from datetime import date, datetime
 from pathlib import Path
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import func, insert, select, text
 
 from app.db import SessionLocal, engine
 from app.models import (
@@ -61,9 +61,11 @@ async def seed(if_empty: bool) -> None:
             print("Database already has data; skipping seed.")
             return
 
-        # Children first, so foreign keys never point at deleted rows.
-        for model in (Ticket, Booking, Payment, EventSeat, Reservation, TicketPricing, Event, Seat, Section, Venue, Category):
-            await s.execute(delete(model))
+        # Empty the catalogue (and everything that depends on it) in one step. TRUNCATE is far
+        # faster than DELETE for 100k+ seats, because it skips per-row foreign-key checks.
+        tables = ", ".join(m.__tablename__ for m in (Ticket, Booking, Payment, EventSeat, Reservation,
+                                                     TicketPricing, Event, Seat, Section, Venue, Category))
+        await s.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
         cats = load("categories.json")
         s.add_all(Category(id=c["slug"], name=c["name"], tagline=c["tagline"], sort_order=i) for i, c in enumerate(cats))
@@ -91,6 +93,7 @@ async def seed(if_empty: bool) -> None:
             for i, sec in enumerate(lay["sections"]):
                 row = Section(
                     venue_id=venue_id, code=sec["id"], name=sec["name"], level=sec["level"], tier=sec["tier"],
+                    premium=sec.get("premium", False),
                     seat_count=sec["seatCount"], center=sec.get("center"), camera=sec.get("camera"), sort_index=i,
                 )
                 s.add(row)

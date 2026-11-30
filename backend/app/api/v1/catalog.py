@@ -1,4 +1,5 @@
 """Read-only catalogue API: categories, venues, events, 3D layouts and seat availability."""
+import json
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -54,9 +55,17 @@ async def get_venue(venue_id: str, db: DB):
     return venue_out(v)
 
 
+# Layouts only change when the seed is reloaded (which restarts the server), so build each once
+# and keep the finished JSON bytes: turning 131,000 seat rows into JSON is the slow part.
+_layout_cache: dict[str, bytes] = {}
+LAYOUT_HEADERS = {"Cache-Control": "public, max-age=300"}
+
+
 @router.get("/venues/{venue_id}/layout")
-async def get_layout(venue_id: str, response: Response, db: DB):
+async def get_layout(venue_id: str, db: DB):
     """The 3D seat layout, in the same compact shape the generator writes."""
+    if venue_id in _layout_cache:
+        return Response(_layout_cache[venue_id], media_type="application/json", headers=LAYOUT_HEADERS)
     v = await db.scalar(select(Venue).where(Venue.id == venue_id).options(selectinload(Venue.sections)))
     if not v or not v.layout:
         raise HTTPException(404, "This venue has no 3D layout yet")
@@ -66,20 +75,21 @@ async def get_layout(venue_id: str, response: Response, db: DB):
         .where(Seat.venue_id == venue_id).order_by(Seat.seq)
     )
     seat_list = [[index[r[0]], *r[1:]] for r in seats]
-    response.headers["Cache-Control"] = "public, max-age=300"  # layouts rarely change
-    return {
+    layout = {
         "venueId": v.id,
         "name": v.name,
         "capacity": v.capacity,
         "seatTotal": len(seat_list),
         **v.layout,
         "sections": [
-            {"id": s.code, "name": s.name, "level": s.level, "tier": s.tier, "seatCount": s.seat_count,
+            {"id": s.code, "name": s.name, "level": s.level, "tier": s.tier, "premium": s.premium, "seatCount": s.seat_count,
              "center": s.center, "camera": s.camera}
             for s in v.sections
         ],
         "seats": seat_list,
     }
+    _layout_cache[venue_id] = json.dumps(layout, separators=(",", ":")).encode()
+    return Response(_layout_cache[venue_id], media_type="application/json", headers=LAYOUT_HEADERS)
 
 
 @router.get("/events", response_model=list[EventSummaryOut])

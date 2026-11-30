@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     Date,
     DateTime,
     Float,
@@ -65,6 +66,7 @@ class Section(Base):
     name: Mapped[str] = mapped_column(String(120))  # e.g. "Block E, Level 1"
     level: Mapped[int] = mapped_column(Integer)
     tier: Mapped[str] = mapped_column(String(64))  # matches TicketPricing.tier
+    premium: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # courtside, pavilion, boxes
     seat_count: Mapped[int] = mapped_column(Integer)
     center: Mapped[list[float] | None] = mapped_column(JSON)
     camera: Mapped[dict | None] = mapped_column(JSON)
@@ -158,7 +160,7 @@ class EventSeat(Base):
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     event_id: Mapped[str] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
-    seat_id: Mapped[int] = mapped_column(ForeignKey("seats.id", ondelete="CASCADE"))
+    seat_id: Mapped[int] = mapped_column(ForeignKey("seats.id", ondelete="CASCADE"), index=True)
     status: Mapped[str] = mapped_column(String(16), default="available")  # available | held | booked | blocked
     reservation_id: Mapped[str | None] = mapped_column(ForeignKey("reservations.id", ondelete="SET NULL"), index=True)
     version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every change

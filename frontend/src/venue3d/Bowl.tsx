@@ -56,9 +56,10 @@ function buildBowl(rings: Ring[], n: number) {
     const inner = loop(a0, b0, r.y)
     band(inner, loop(a0 + r.depth, b0 + r.depth, r.y), pos, idx) // tread
     if (r.y > 0) {
-      const drop = firstOfTier ? (r.tier === 'Upper' ? 1.6 : r.y) : r.y - prev.y
+      const isFascia = firstOfTier && (r.level ?? 0) >= 2 // front of each upper level glows, like the Reel
+      const drop = firstOfTier ? (isFascia ? 1.6 : r.y - (prev?.y ?? 0)) : r.y - prev.y
       const lower = loop(a0, b0, r.y - drop)
-      band(lower, inner, firstOfTier && r.tier === 'Upper' ? fPos : pos, firstOfTier && r.tier === 'Upper' ? fIdx : idx)
+      band(lower, inner, isFascia ? fPos : pos, isFascia ? fIdx : idx)
     }
   })
 

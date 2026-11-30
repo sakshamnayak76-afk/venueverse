@@ -156,3 +156,4 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
 export const getJSON = <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal)
 export const postJSON = <T>(path: string, body: unknown) => request<T>('POST', path, body)
 export const deleteJSON = (path: string) => request<null>('DELETE', path)
+export const putJSON = <T>(path: string, body: unknown) => request<T>('PUT', path, body)

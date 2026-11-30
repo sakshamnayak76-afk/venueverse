@@ -12,6 +12,7 @@ import { useAuth } from '../lib/auth'
 import { formatINR, formatNumber } from '../lib/format'
 import { useApi } from '../lib/useApi'
 import Bowl from './Bowl'
+import CricketGround from './CricketGround'
 import Court from './Court'
 import HoldTimer from './HoldTimer'
 import Seats from './Seats'
@@ -21,7 +22,16 @@ import type { SeatInfo, SeatStatus, VenueLayout } from './types'
 type Props = { eventId: string; venueId: string; tiers: PriceTier[]; isDemo: boolean }
 type Mode = 'overview' | 'section' | 'seat'
 
-const OVERVIEW = { position: [0, 70, 84] as const, target: [0, -3, 5] as const }
+/** Camera distances scale with the venue: R = the outermost ring's long radius. */
+function overviewFor(layout: VenueLayout | null) {
+  const R = layout?.rings.at(-1)?.a ?? 44
+  return {
+    R,
+    position: [0, 1.6 * R, 1.9 * R] as [number, number, number],
+    target: [0, -0.07 * R, 0.11 * R] as [number, number, number],
+  }
+}
+
 
 export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) {
   // The seat layout (positions) rarely changes; availability changes as people book.
@@ -61,6 +71,8 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
 
   const price = useMemo(() => Object.fromEntries(tiers.map((t) => [t.name, t.pricePaise])), [tiers])
 
+  const view = useMemo(() => overviewFor(layout), [layout])
+
   const statuses = useMemo<SeatStatus[]>(() => {
     if (!layout) return []
     const taken = new Set(availability.data?.booked ?? [])
@@ -75,7 +87,7 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
 
   // ---- Camera moves (all animated) ----
   const flyOverview = () => {
-    controls.current?.setLookAt(...OVERVIEW.position, ...OVERVIEW.target, true)
+    controls.current?.setLookAt(...view.position, ...view.target, true)
     setMode('overview')
     setActive(null)
   }
@@ -233,24 +245,28 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
       <div className="relative h-[70vh] min-h-[480px] overflow-hidden rounded-xl border border-line bg-[#070a12]">
         <Canvas
           dpr={[1, 1.5]}
-          camera={{ position: [...OVERVIEW.position], fov: 45, near: 0.1, far: 600 }}
+          camera={{ position: view.position, fov: 45, near: Math.max(0.1, view.R / 400), far: view.R * 10 }}
           onPointerMissed={() => setHover(null)}
         >
           <color attach="background" args={['#070a12']} />
-          <fog attach="fog" args={['#070a12', 90, 220]} />
+          <fog attach="fog" args={['#070a12', view.R * 2, view.R * 5]} />
           <ambientLight intensity={0.45} />
           <hemisphereLight args={['#9fb6ff', '#1a1208', 0.5]} />
           <directionalLight position={[20, 60, 30]} intensity={1.1} />
-          <pointLight position={[0, 22, 0]} intensity={900} distance={70} color="#fff2df" />
+          <pointLight position={[0, view.R * 0.5, 0]} intensity={900 * (view.R / 44) ** 2} distance={view.R * 1.6} color="#fff2df" />
           <CameraControls
             ref={controls}
             makeDefault
             minDistance={2}
-            maxDistance={160}
+            maxDistance={view.R * 4}
             maxPolarAngle={Math.PI / 2.05}
             smoothTime={0.6}
           />
-          <Court length={layout.field.length} width={layout.field.width} />
+          {layout.field.kind === 'cricket' ? (
+            <CricketGround length={layout.field.length} width={layout.field.width} />
+          ) : (
+            <Court length={layout.field.length} width={layout.field.width} />
+          )}
           <Bowl rings={layout.rings} power={layout.shapePower} />
           <Seats
             layout={layout}
@@ -258,6 +274,7 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
             selected={selectedSet}
             hoverSection={hover}
             activeSection={active}
+            pickWholeSections={mode === 'overview'}
             onHover={setHover}
             onSeatClick={onSeatClick}
           />
@@ -385,7 +402,7 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
 function Legend() {
   const items = [
     ['Available', COLORS.available],
-    ['Courtside', COLORS.premium],
+    ['Premium', COLORS.premium],
     ['Selected', COLORS.selected],
     ['Booked', COLORS.booked],
   ]
