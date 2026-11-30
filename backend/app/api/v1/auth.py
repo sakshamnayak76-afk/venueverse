@@ -45,7 +45,8 @@ async def dev_login(body: DevLoginIn, db: DB):
         raise HTTPException(422, "Enter a valid email address")
     user = await db.scalar(select(User).where(User.email == email))
     if user is None:
-        user = User(email=email, name=body.name.strip())
+        role = "admin" if email in settings.admin_emails else "user"
+        user = User(email=email, name=body.name.strip(), role=role)
         db.add(user)
         await db.commit()
     return TokenOut(token=create_token(user), user=UserOut.model_validate(user))

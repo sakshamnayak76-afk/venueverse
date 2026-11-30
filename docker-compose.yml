@@ -18,6 +18,9 @@ services:
 
   backend:
     build: ./backend
+    env_file:
+      - path: ./backend/.env       # Razorpay keys etc. (optional; copy backend/.env.example)
+        required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://venueverse:venueverse@db:5432/venueverse
     ports: ["8000:8000"]

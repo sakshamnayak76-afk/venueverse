@@ -16,7 +16,19 @@ from pathlib import Path
 from sqlalchemy import delete, func, insert, select
 
 from app.db import SessionLocal, engine
-from app.models import Category, Event, EventSeat, Reservation, Seat, Section, TicketPricing, Venue
+from app.models import (
+    Booking,
+    Category,
+    Event,
+    EventSeat,
+    Payment,
+    Reservation,
+    Seat,
+    Section,
+    Ticket,
+    TicketPricing,
+    Venue,
+)
 
 SEED = Path(__file__).resolve().parents[1] / "seed"
 
@@ -50,7 +62,7 @@ async def seed(if_empty: bool) -> None:
             return
 
         # Children first, so foreign keys never point at deleted rows.
-        for model in (EventSeat, Reservation, TicketPricing, Event, Seat, Section, Venue, Category):
+        for model in (Ticket, Booking, Payment, EventSeat, Reservation, TicketPricing, Event, Seat, Section, Venue, Category):
             await s.execute(delete(model))
 
         cats = load("categories.json")

@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser
 from app.db import get_session
-from app.models import Reservation
+from app.models import Event, Reservation
 from app.schemas import Out
 from app.services import booking_service as booking
+from app.services import pricing_service
 
 router = APIRouter(prefix="/holds", tags=["holds"])
 DB = Annotated[AsyncSession, Depends(get_session)]
@@ -38,16 +39,19 @@ class HoldOut(Out):
     total_paise: int
     expires_at: datetime
     seats: list[HoldSeatOut]
+    breakdown: dict  # tickets + GST + booking fee, as it will be charged
 
 
 def _raise(err: booking.BookingError):
     raise HTTPException(err.status, {"code": err.code, "message": err.message, "seats": err.seats})
 
 
-def _out(res: Reservation, seats: list[booking.HeldSeat]) -> HoldOut:
+async def _out(db: AsyncSession, res: Reservation, seats: list[booking.HeldSeat]) -> HoldOut:
+    event = await db.get(Event, res.event_id)
     return HoldOut(
         id=res.id, event_id=res.event_id, status=res.status, total_paise=res.total_paise, expires_at=res.expires_at,
         seats=[HoldSeatOut(**vars(s)) for s in seats],
+        breakdown=pricing_service.quote(event.category_id, [s.price_paise for s in seats]),
     )
 
 
@@ -57,7 +61,7 @@ async def create_hold(body: HoldIn, user: CurrentUser, db: DB):
         res, seats = await booking.hold_seats(db, user.id, body.event_id, body.seats)
     except booking.BookingError as err:
         _raise(err)
-    return _out(res, seats)
+    return await _out(db, res, seats)
 
 
 @router.get("/current", response_model=HoldOut | None)
@@ -69,7 +73,7 @@ async def current_hold(event_id: str, user: CurrentUser, db: DB):
             Reservation.expires_at > booking.utcnow(),
         )
     )
-    return _out(res, await booking.held_seats(db, res.id)) if res else None
+    return await _out(db, res, await booking.held_seats(db, res.id)) if res else None
 
 
 @router.delete("/{hold_id}", status_code=204)

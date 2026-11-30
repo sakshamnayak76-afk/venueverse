@@ -21,6 +21,20 @@ class Settings(BaseSettings):
     # Booking
     hold_minutes: int = 10
     max_seats_per_hold: int = 6
+    payment_window_minutes: int = 10  # a hold is extended to this when checkout starts
+    admin_emails: list[str] = ["admin@venueverse.dev"]  # dev sign-in with these gets the admin role
+
+    # Payments. "mock" = built-in test checkout (no keys needed, never moves money).
+    # "razorpay" = Razorpay Test Mode: put rzp_test_ keys in backend/.env
+    payment_provider: str = "mock"
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+
+    # AI seat agent. Without a key, a rule-based parser and template replies are used instead.
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+    agent_requests_per_minute: int = 10
 
 
 settings = Settings()

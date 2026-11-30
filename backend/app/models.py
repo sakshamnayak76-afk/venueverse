@@ -162,3 +162,54 @@ class EventSeat(Base):
     status: Mapped[str] = mapped_column(String(16), default="available")  # available | held | booked | blocked
     reservation_id: Mapped[str | None] = mapped_column(ForeignKey("reservations.id", ondelete="SET NULL"), index=True)
     version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every change
+
+
+class Payment(Base):
+    """One payment attempt for a hold. provider = "razorpay" or "mock" (local test checkout)."""
+
+    __tablename__ = "payments"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    reservation_id: Mapped[str] = mapped_column(ForeignKey("reservations.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(16))
+    provider_order_id: Mapped[str] = mapped_column(String(64), unique=True)
+    provider_payment_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    breakdown: Mapped[dict] = mapped_column(JSON)  # base, GST, fee, fee GST (what the user saw)
+    # created -> captured (booking made) | failed | needs_refund (paid but the seats were lost)
+    status: Mapped[str] = mapped_column(String(16), default="created")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    code: Mapped[str] = mapped_column(String(16), unique=True)  # shown to the user, e.g. VV-7K2Q9M
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    event_id: Mapped[str] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    reservation_id: Mapped[str] = mapped_column(ForeignKey("reservations.id"), unique=True)
+    payment_id: Mapped[str] = mapped_column(ForeignKey("payments.id"), unique=True)
+    total_paise: Mapped[int] = mapped_column(Integer)
+    breakdown: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    tickets: Mapped[list["Ticket"]] = relationship(back_populates="booking", order_by="Ticket.seat_seq")
+    event: Mapped[Event] = relationship()
+
+
+class Ticket(Base):
+    __tablename__ = "tickets"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    booking_id: Mapped[str] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), index=True)
+    # UNIQUE: the database itself refuses a second ticket for the same seat at the same event.
+    event_seat_id: Mapped[int] = mapped_column(ForeignKey("event_seats.id"), unique=True)
+    seat_seq: Mapped[int] = mapped_column(Integer)
+    section_name: Mapped[str] = mapped_column(String(120))
+    row_label: Mapped[str] = mapped_column(String(4))
+    number: Mapped[int] = mapped_column(Integer)
+    tier: Mapped[str] = mapped_column(String(64))
+    price_paise: Mapped[int] = mapped_column(Integer)
+    holder_name: Mapped[str] = mapped_column(String(120))
+    checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    booking: Mapped[Booking] = relationship(back_populates="tickets")

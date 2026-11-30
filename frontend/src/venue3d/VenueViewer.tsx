@@ -2,8 +2,12 @@ import { CameraControls, Html } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { Eye, Info, Lock, Maximize2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import MockCheckout from '../components/MockCheckout'
+import PriceBreakdown from '../components/PriceBreakdown'
 import SignInForm from '../components/SignInForm'
-import { ApiError, deleteJSON, getJSON, postJSON, type Availability, type Hold, type PriceTier } from '../lib/api'
+import { ApiError, deleteJSON, getJSON, postJSON, type Availability, type Hold, type Order, type PriceTier } from '../lib/api'
+import { createOrder, payWithMock, payWithRazorpay } from '../lib/checkout'
 import { useAuth } from '../lib/auth'
 import { formatINR, formatNumber } from '../lib/format'
 import { useApi } from '../lib/useApi'
@@ -27,6 +31,10 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
   const { user } = useAuth()
   const [hold, setHold] = useState<Hold | null>(null)
   const [busy, setBusy] = useState(false)
+  const [mockOrder, setMockOrder] = useState<Order | null>(null)
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const focus = params.get('focus') // a section code, e.g. "L1-D", set by the AI assistant
   const [hover, setHover] = useState<number | null>(null)
   const [active, setActive] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode>('overview')
@@ -86,6 +94,16 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
     setActive(layout!.seats[i][0])
   }
 
+  // The assistant links here with ?focus=<section>: fly the camera to that block.
+  useEffect(() => {
+    if (!layout || !focus) return
+    const idx = layout.sections.findIndex((s) => s.id === focus)
+    if (idx < 0) return
+    const t = setTimeout(() => flySection(idx), 400) // give the camera controls a moment to mount
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, focus])
+
   const onSeatClick = (i: number) => {
     const sec = layout!.seats[i][0]
     if (mode === 'overview' || sec !== active) {
@@ -144,6 +162,48 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
       setHold(null)
       setBusy(false)
       availability.reload()
+    }
+  }
+
+  const failCheckout = (err: unknown) => {
+    const e = err as ApiError
+    if (e.code === 'HOLD_EXPIRED' || e.code === 'SEATS_LOST') {
+      setHold(null)
+      setSelected([])
+      availability.reload()
+    }
+    setNotice(e.message)
+  }
+
+  const pay = async () => {
+    if (!hold) return
+    setBusy(true)
+    try {
+      const order = await createOrder(hold.id)
+      if (order.provider === 'mock') {
+        setMockOrder(order) // the test-checkout dialog takes over from here
+        return
+      }
+      const code = await payWithRazorpay(order)
+      navigate(`/bookings/${code}`)
+    } catch (err) {
+      failCheckout(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const payMock = async () => {
+    if (!mockOrder) return
+    setBusy(true)
+    try {
+      const code = await payWithMock(mockOrder)
+      navigate(`/bookings/${code}`)
+    } catch (err) {
+      setMockOrder(null)
+      failCheckout(err)
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -274,11 +334,17 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
           </ul>
         )}
         <div className="mt-auto border-t border-line pt-4">
-          <div className="flex justify-between text-sm">
-            <span className="text-muted">Total {isDemo && '(sample)'}</span>
-            <span className="font-semibold">{formatINR(hold ? hold.totalPaise : total)}</span>
-          </div>
-          <p className="mt-1 text-xs text-muted">Excludes GST and booking fee.</p>
+          {hold ? (
+            <PriceBreakdown b={hold.breakdown} isDemo={isDemo} />
+          ) : (
+            <>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted">Tickets {isDemo && '(sample)'}</span>
+                <span className="font-semibold">{formatINR(total)}</span>
+              </div>
+              <p className="mt-1 text-xs text-muted">GST and booking fee are shown once your seats are held.</p>
+            </>
+          )}
 
           {hold ? (
             <div className="mt-3 space-y-2">
@@ -286,8 +352,8 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
                 <span className="flex items-center gap-1.5"><Lock className="size-4 text-accent" aria-hidden /> Held for you</span>
                 <HoldTimer expiresAt={hold.expiresAt} onExpire={onExpire} />
               </p>
-              <button disabled className="w-full cursor-not-allowed rounded-lg bg-accent/40 py-2.5 text-sm font-semibold text-ink">
-                Payment arrives in Phase 7
+              <button onClick={pay} disabled={busy} className="w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-ink transition hover:brightness-110 disabled:opacity-60">
+                {busy ? 'Opening checkout…' : `Pay ${formatINR(hold.breakdown.totalPaise)}`}
               </button>
               <button onClick={releaseHold} disabled={busy} className="w-full rounded-lg border border-line py-2 text-sm text-muted hover:text-white">
                 Release seats
@@ -309,6 +375,9 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
           )}
         </div>
       </aside>
+      {mockOrder && (
+        <MockCheckout order={mockOrder} busy={busy} onPay={payMock} onCancel={() => setMockOrder(null)} />
+      )}
     </div>
   )
 }

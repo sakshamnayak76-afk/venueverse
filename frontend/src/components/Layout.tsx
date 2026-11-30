@@ -1,11 +1,12 @@
 import { Ticket, UserRound } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../lib/auth'
+import ChatPanel from './ChatPanel'
 
 const links = [
   { to: '/events', label: 'Events' },
   { to: '/venues', label: 'Venues' },
-  { to: '/status', label: 'Status' },
+  { to: '/bookings', label: 'My tickets' },
 ]
 
 export default function Layout() {
@@ -13,7 +14,7 @@ export default function Layout() {
   const { pathname } = useLocation()
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-10 border-b border-line bg-ink/80 backdrop-blur">
+      <header className="no-print sticky top-0 z-10 border-b border-line bg-ink/80 backdrop-blur">
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
           <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-wide">
             <Ticket className="size-5 text-accent" aria-hidden /> VenueVerse
@@ -47,10 +48,12 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-line px-5 py-6 text-center text-xs text-muted">
+      <footer className="no-print border-t border-line px-5 py-6 text-center text-xs text-muted">
+        <Link to="/status" className="mr-2 underline">System status</Link>
         VenueVerse is a portfolio demo and does not sell real tickets. Venue facts link to their sources;
         events marked "Demo" and their prices are samples.
       </footer>
+      <ChatPanel />
     </div>
   )
 }

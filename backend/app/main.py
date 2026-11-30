@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import auth, catalog, health, holds
+from app.api.v1 import agent, auth, bookings, catalog, health, holds, payments
 from app.core.config import settings
 from app.db import SessionLocal
 from app.services.booking_service import expire_holds
@@ -48,5 +48,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (health, catalog, auth, holds):
+for module in (health, catalog, auth, holds, payments, bookings, agent):
     app.include_router(module.router, prefix="/api/v1")
