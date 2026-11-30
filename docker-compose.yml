@@ -15,7 +15,6 @@ services:
 
   redis:
     image: redis:7-alpine              # optional now; used later for rate limits and caching
-    
 
   backend:
     build: ./backend
@@ -23,7 +22,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://venueverse:venueverse@db:5432/venueverse
     ports: ["8000:8000"]
     volumes: ["./backend:/app"]        # code changes reload without rebuilding
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: ["sh", "start.sh", "--reload"]   # migrate, seed once, then run with auto-reload
     depends_on:
       db: { condition: service_healthy }
 

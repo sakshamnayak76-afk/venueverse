@@ -1,11 +1,4 @@
-from fastapi.testclient import TestClient
-
-from app.main import app
-
-
-def test_health_returns_ok():
-    response = TestClient(app).get("/api/v1/health")
+def test_health_reports_database_ok(client):
+    response = client.get("/api/v1/health")
     assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "ok"
-    assert body["database"] in {"ok", "unreachable"}
+    assert response.json() == {"status": "ok", "version": "0.1.0", "database": "ok"}

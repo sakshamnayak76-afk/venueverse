@@ -1,5 +1,5 @@
 import { Goal, Medal, Music, Trophy } from 'lucide-react'
-import type { CategorySlug } from '../data/types'
+import type { CategorySlug } from '../lib/api'
 
 const icons = { cricket: Trophy, football: Goal, concert: Music, indoor: Medal }
 

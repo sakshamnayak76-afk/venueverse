@@ -4,6 +4,15 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: venueverse, POSTGRES_PASSWORD: venueverse, POSTGRES_DB: venueverse }
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U venueverse" --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://venueverse:venueverse@localhost:5433/venueverse_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

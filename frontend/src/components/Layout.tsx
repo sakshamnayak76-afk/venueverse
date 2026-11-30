@@ -1,5 +1,6 @@
-import { Ticket } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Ticket, UserRound } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { useAuth } from '../lib/auth'
 
 const links = [
   { to: '/events', label: 'Events' },
@@ -8,6 +9,8 @@ const links = [
 ]
 
 export default function Layout() {
+  const { user } = useAuth()
+  const { pathname } = useLocation()
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-10 border-b border-line bg-ink/80 backdrop-blur">
@@ -28,6 +31,14 @@ export default function Layout() {
                 </NavLink>
               </li>
             ))}
+            <li>
+              <Link
+                to={pathname === '/signin' ? '/signin' : `/signin?next=${encodeURIComponent(pathname)}`}
+                className="ml-2 inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-muted transition hover:text-white"
+              >
+                <UserRound className="size-4" aria-hidden /> {user ? user.name : 'Sign in'}
+              </Link>
+            </li>
           </ul>
         </nav>
       </header>

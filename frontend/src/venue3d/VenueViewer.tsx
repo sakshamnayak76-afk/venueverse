@@ -1,14 +1,18 @@
 import { CameraControls, Html } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
-import { Eye, Info, Maximize2, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { PriceTier } from '../data/types'
+import { Eye, Info, Lock, Maximize2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import SignInForm from '../components/SignInForm'
+import { ApiError, deleteJSON, getJSON, postJSON, type Availability, type Hold, type PriceTier } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { formatINR, formatNumber } from '../lib/format'
+import { useApi } from '../lib/useApi'
 import Bowl from './Bowl'
 import Court from './Court'
+import HoldTimer from './HoldTimer'
 import Seats from './Seats'
-import { COLORS, MAX_SELECTION, mockStatus } from './status'
-import type { SeatInfo, VenueLayout } from './types'
+import { COLORS, MAX_SELECTION } from './status'
+import type { SeatInfo, SeatStatus, VenueLayout } from './types'
 
 type Props = { eventId: string; venueId: string; tiers: PriceTier[]; isDemo: boolean }
 type Mode = 'overview' | 'section' | 'seat'
@@ -16,8 +20,13 @@ type Mode = 'overview' | 'section' | 'seat'
 const OVERVIEW = { position: [0, 70, 84] as const, target: [0, -3, 5] as const }
 
 export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) {
-  const [layout, setLayout] = useState<VenueLayout | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // The seat layout (positions) rarely changes; availability changes as people book.
+  const { data: layout, error } = useApi<VenueLayout>(`/venues/${venueId}/layout`)
+  // Re-check every 10 s so seats other people hold or book turn dark without a reload.
+  const availability = useApi<Availability>(`/events/${eventId}/availability`, 10_000)
+  const { user } = useAuth()
+  const [hold, setHold] = useState<Hold | null>(null)
+  const [busy, setBusy] = useState(false)
   const [hover, setHover] = useState<number | null>(null)
   const [active, setActive] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode>('overview')
@@ -25,23 +34,30 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
   const [notice, setNotice] = useState<string | null>(null)
   const controls = useRef<CameraControls>(null)
 
+  // After a reload (or signing in), pick up your hold for this event if you still have one.
   useEffect(() => {
-    fetch(`/venues/${venueId}.layout.json`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(setLayout)
-      .catch((e) => setError(String(e)))
-  }, [venueId])
+    if (!user) return
+    let live = true
+    getJSON<Hold | null>(`/holds/current?event_id=${encodeURIComponent(eventId)}`)
+      .then((h) => {
+        if (live && h) {
+          setHold(h)
+          setSelected(h.seats.map((s) => s.seq))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [user, eventId])
 
   const price = useMemo(() => Object.fromEntries(tiers.map((t) => [t.name, t.pricePaise])), [tiers])
 
-  const statuses = useMemo(
-    () =>
-      layout?.seats.map(([sec, row, num]) => {
-        const s = layout.sections[sec]
-        return mockStatus(eventId, `${s.id}-${row}-${num}`, s.tier)
-      }) ?? [],
-    [layout, eventId],
-  )
+  const statuses = useMemo<SeatStatus[]>(() => {
+    if (!layout) return []
+    const taken = new Set(availability.data?.booked ?? [])
+    return layout.seats.map((_, i) => (taken.has(i) ? 'booked' : 'available'))
+  }, [layout, availability.data])
 
   const seatInfo = (i: number): SeatInfo => {
     const [sec, row, number, x, y, z, yaw] = layout!.seats[i]
@@ -76,8 +92,12 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
       flySection(sec)
       return
     }
-    if (statuses[i] === 'booked') {
-      setNotice('That seat is already booked.')
+    if (hold) {
+      setNotice('Release your hold to change seats.')
+      return
+    }
+    if (statuses[i] === 'booked' && !selected.includes(i)) {
+      setNotice('That seat is taken.')
       return
     }
     setSelected((cur) => {
@@ -90,13 +110,58 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
     })
   }
 
+  const seatLabel = (i: number) => {
+    const s = seatInfo(i)
+    return `${s.section.name}, Row ${s.row}, Seat ${s.number}`
+  }
+
+  const holdSeats = async () => {
+    setBusy(true)
+    try {
+      const h = await postJSON<Hold>('/holds', { eventId, seats: selected })
+      setHold(h)
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'SEAT_UNAVAILABLE') {
+        // Someone got there first: drop those seats and show the fresh map.
+        const lost = err.seats.length ? err.seats : selected
+        setSelected((cur) => cur.filter((s) => !lost.includes(s)))
+        setNotice(`Just taken by someone else: ${lost.map(seatLabel).join('; ')}`)
+      } else {
+        setNotice((err as Error).message)
+      }
+    } finally {
+      setBusy(false)
+      availability.reload()
+    }
+  }
+
+  const releaseHold = async () => {
+    if (!hold) return
+    setBusy(true)
+    try {
+      await deleteJSON(`/holds/${hold.id}`)
+    } finally {
+      setHold(null)
+      setBusy(false)
+      availability.reload()
+    }
+  }
+
+  const onExpire = useCallback(() => {
+    setHold(null)
+    setSelected([])
+    setNotice('Your hold expired, so the seats were released.')
+    availability.reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availability.reload])
+
   useEffect(() => {
     if (!notice) return
-    const t = setTimeout(() => setNotice(null), 2500)
+    const t = setTimeout(() => setNotice(null), 4000)
     return () => clearTimeout(t)
   }, [notice])
 
-  if (error) return <Placeholder text={`Could not load the venue layout (${error}).`} />
+  if (error) return <Placeholder text={`Could not load the venue layout (${error.message}).`} />
   if (!layout) return <Placeholder text="Loading the 3D venue…" />
 
   const selectedSet = new Set(selected)
@@ -153,6 +218,7 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2">
           <span className="pointer-events-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-line bg-ink/80 px-3 py-1 text-xs text-muted" title={layout.notes}>
             <Info className="size-3.5" aria-hidden /> Approximate layout · {formatNumber(layout.seatTotal)} of {formatNumber(layout.capacity)} seats
+            {availability.data && ` · ${formatNumber(availability.data.available)} available`}
           </span>
           <p className="rounded-md bg-ink/70 px-3 py-1.5 text-xs text-muted">
             {mode === 'overview' && 'Click a block to fly in. Drag to rotate, scroll to zoom.'}
@@ -190,9 +256,11 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
                       <p className="font-medium">{s.section.name}</p>
                       <p className="text-muted">Row {s.row} · Seat {s.number}</p>
                     </div>
-                    <button aria-label="Remove seat" onClick={() => setSelected((c) => c.filter((x) => x !== i))} className="text-muted hover:text-white">
-                      <X className="size-4" />
-                    </button>
+                    {!hold && (
+                      <button aria-label="Remove seat" onClick={() => setSelected((c) => c.filter((x) => x !== i))} className="text-muted hover:text-white">
+                        <X className="size-4" />
+                      </button>
+                    )}
                   </div>
                   <div className="mt-2 flex items-center justify-between">
                     <button onClick={() => flySeat(i)} className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
@@ -208,12 +276,37 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
         <div className="mt-auto border-t border-line pt-4">
           <div className="flex justify-between text-sm">
             <span className="text-muted">Total {isDemo && '(sample)'}</span>
-            <span className="font-semibold">{formatINR(total)}</span>
+            <span className="font-semibold">{formatINR(hold ? hold.totalPaise : total)}</span>
           </div>
           <p className="mt-1 text-xs text-muted">Excludes GST and booking fee.</p>
-          <button disabled className="mt-3 w-full cursor-not-allowed rounded-lg bg-accent/40 py-2.5 text-sm font-semibold text-ink">
-            Checkout arrives in Phase 7
-          </button>
+
+          {hold ? (
+            <div className="mt-3 space-y-2">
+              <p className="flex items-center justify-between rounded-lg bg-accent-soft px-3 py-2 text-sm">
+                <span className="flex items-center gap-1.5"><Lock className="size-4 text-accent" aria-hidden /> Held for you</span>
+                <HoldTimer expiresAt={hold.expiresAt} onExpire={onExpire} />
+              </p>
+              <button disabled className="w-full cursor-not-allowed rounded-lg bg-accent/40 py-2.5 text-sm font-semibold text-ink">
+                Payment arrives in Phase 7
+              </button>
+              <button onClick={releaseHold} disabled={busy} className="w-full rounded-lg border border-line py-2 text-sm text-muted hover:text-white">
+                Release seats
+              </button>
+            </div>
+          ) : !user && selected.length > 0 ? (
+            <div className="mt-3">
+              <p className="mb-2 text-sm">Sign in to hold these seats for 10 minutes.</p>
+              <SignInForm compact />
+            </div>
+          ) : (
+            <button
+              onClick={holdSeats}
+              disabled={busy || selected.length === 0}
+              className="mt-3 w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-ink transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {busy ? 'Holding…' : 'Hold seats for 10 minutes'}
+            </button>
+          )}
         </div>
       </aside>
     </div>

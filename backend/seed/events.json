@@ -1,0 +1,274 @@
+[
+  {
+    "id": "demo-t20-ahmedabad",
+    "title": "T20 Night: Ahmedabad vs Mumbai",
+    "category": "cricket",
+    "venueId": "narendra-modi-stadium",
+    "startsAt": "2027-04-04T19:30:00+05:30",
+    "sourceType": "demo",
+    "description": "Evening T20 under lights at the world’s largest cricket stadium.",
+    "tiers": [
+      {
+        "name": "Upper tier",
+        "pricePaise": 90000
+      },
+      {
+        "name": "Lower tier",
+        "pricePaise": 250000
+      },
+      {
+        "name": "Pavilion",
+        "pricePaise": 600000
+      },
+      {
+        "name": "Corporate box",
+        "pricePaise": 2500000
+      }
+    ]
+  },
+  {
+    "id": "demo-t20-kolkata",
+    "title": "T20 Night: Kolkata vs Chennai",
+    "category": "cricket",
+    "venueId": "eden-gardens",
+    "startsAt": "2027-04-10T19:30:00+05:30",
+    "sourceType": "demo",
+    "description": "Evening T20 at Eden Gardens.",
+    "tiers": [
+      {
+        "name": "Upper block",
+        "pricePaise": 75000
+      },
+      {
+        "name": "Lower block",
+        "pricePaise": 220000
+      },
+      {
+        "name": "Club house",
+        "pricePaise": 900000
+      }
+    ]
+  },
+  {
+    "id": "demo-odi-mumbai",
+    "title": "One-Day International: India vs Australia",
+    "category": "cricket",
+    "venueId": "wankhede-stadium",
+    "startsAt": "2027-02-14T14:00:00+05:30",
+    "sourceType": "demo",
+    "description": "Day-night ODI at Wankhede.",
+    "tiers": [
+      {
+        "name": "North Stand",
+        "pricePaise": 150000
+      },
+      {
+        "name": "Sachin Tendulkar Stand",
+        "pricePaise": 450000
+      },
+      {
+        "name": "Garware Stand",
+        "pricePaise": 700000
+      }
+    ]
+  },
+  {
+    "id": "demo-t20-bengaluru",
+    "title": "T20 Night: Bengaluru vs Hyderabad",
+    "category": "cricket",
+    "venueId": "m-chinnaswamy-stadium",
+    "startsAt": "2027-04-18T19:30:00+05:30",
+    "sourceType": "demo",
+    "description": "Evening T20 at a ground known for short boundaries.",
+    "tiers": [
+      {
+        "name": "General stand",
+        "pricePaise": 230000
+      },
+      {
+        "name": "Premium stand",
+        "pricePaise": 600000
+      },
+      {
+        "name": "Hospitality",
+        "pricePaise": 3000000
+      }
+    ]
+  },
+  {
+    "id": "demo-test-dharamshala",
+    "title": "Test Match Day 1: India vs England",
+    "category": "cricket",
+    "venueId": "hpca-stadium",
+    "startsAt": "2027-03-07T09:30:00+05:30",
+    "sourceType": "demo",
+    "description": "Day 1 of a Test at one of India’s highest grounds, 1,457 m above sea level.",
+    "tiers": [
+      {
+        "name": "General",
+        "pricePaise": 50000
+      },
+      {
+        "name": "Premium",
+        "pricePaise": 200000
+      }
+    ]
+  },
+  {
+    "id": "demo-football-kolkata",
+    "title": "Kolkata Club Derby",
+    "category": "football",
+    "venueId": "salt-lake-stadium",
+    "startsAt": "2027-01-24T19:00:00+05:30",
+    "sourceType": "demo",
+    "description": "Big-city derby night at Salt Lake Stadium.",
+    "tiers": [
+      {
+        "name": "Gallery",
+        "pricePaise": 30000
+      },
+      {
+        "name": "Upper tier",
+        "pricePaise": 60000
+      },
+      {
+        "name": "VIP box",
+        "pricePaise": 250000
+      }
+    ]
+  },
+  {
+    "id": "demo-football-kochi",
+    "title": "League Match: Kochi vs Bengaluru",
+    "category": "football",
+    "venueId": "jln-stadium-kochi",
+    "startsAt": "2027-02-06T19:30:00+05:30",
+    "sourceType": "demo",
+    "description": "League football at Kaloor.",
+    "tiers": [
+      {
+        "name": "Gallery",
+        "pricePaise": 29900
+      },
+      {
+        "name": "Chair",
+        "pricePaise": 79900
+      },
+      {
+        "name": "VIP",
+        "pricePaise": 199900
+      }
+    ]
+  },
+  {
+    "id": "demo-football-goa",
+    "title": "League Match: Goa vs Mumbai",
+    "category": "football",
+    "venueId": "fatorda-stadium",
+    "startsAt": "2027-02-20T19:30:00+05:30",
+    "sourceType": "demo",
+    "description": "Seaside football at Fatorda.",
+    "tiers": [
+      {
+        "name": "General",
+        "pricePaise": 40000
+      },
+      {
+        "name": "Premium",
+        "pricePaise": 120000
+      }
+    ]
+  },
+  {
+    "id": "demo-concert-navi-mumbai",
+    "title": "Stadium Concert: Indie Night",
+    "category": "concert",
+    "venueId": "dy-patil-stadium",
+    "startsAt": "2027-01-30T18:00:00+05:30",
+    "sourceType": "demo",
+    "description": "An evening of live music, with a standing pit in front of the stage.",
+    "tiers": [
+      {
+        "name": "General admission",
+        "pricePaise": 250000
+      },
+      {
+        "name": "Standing pit",
+        "pricePaise": 650000
+      },
+      {
+        "name": "Lounge",
+        "pricePaise": 1500000
+      }
+    ]
+  },
+  {
+    "id": "demo-concert-delhi",
+    "title": "Stadium Concert: Bollywood Live",
+    "category": "concert",
+    "venueId": "jln-stadium-delhi",
+    "startsAt": "2027-03-13T18:30:00+05:30",
+    "sourceType": "demo",
+    "description": "A large open-air show with field standing zones.",
+    "tiers": [
+      {
+        "name": "Stands",
+        "pricePaise": 199900
+      },
+      {
+        "name": "Field standing",
+        "pricePaise": 499900
+      },
+      {
+        "name": "Fan pit",
+        "pricePaise": 999900
+      }
+    ]
+  },
+  {
+    "id": "demo-kabaddi-delhi",
+    "title": "Kabaddi League Night",
+    "category": "indoor",
+    "venueId": "indira-gandhi-arena",
+    "startsAt": "2027-01-16T20:00:00+05:30",
+    "sourceType": "demo",
+    "description": "Indoor kabaddi in the 1982 Asian Games arena.",
+    "tiers": [
+      {
+        "name": "Upper ring",
+        "pricePaise": 40000
+      },
+      {
+        "name": "Lower ring",
+        "pricePaise": 120000
+      },
+      {
+        "name": "Mat-side",
+        "pricePaise": 350000
+      }
+    ]
+  },
+  {
+    "id": "demo-basketball-chennai",
+    "title": "Basketball Showcase",
+    "category": "indoor",
+    "venueId": "jn-indoor-stadium-chennai",
+    "startsAt": "2027-02-27T19:00:00+05:30",
+    "sourceType": "demo",
+    "description": "Indoor basketball. This is the arena that replaces the Reel’s fictional one.",
+    "tiers": [
+      {
+        "name": "Upper",
+        "pricePaise": 35000
+      },
+      {
+        "name": "Lower",
+        "pricePaise": 90000
+      },
+      {
+        "name": "Courtside",
+        "pricePaise": 300000
+      }
+    ]
+  }
+]

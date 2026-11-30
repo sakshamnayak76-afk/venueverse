@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT_DIR = ROOT / "frontend" / "public" / "venues"
+OUT_DIR = ROOT / "backend" / "seed" / "layouts"  # loaded into the database by backend/scripts/seed.py
 
 SEAT_WIDTH = 0.5    # metres per seat along a row (typical stadium seat)
 AISLE_WIDTH = 1.2   # metres left empty at each section boundary

@@ -2,11 +2,10 @@ import { Box, CalendarDays, MapPin } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { Link, useParams } from 'react-router'
 import { DemoBadge, SourceLink } from '../components/Badges'
-import { categoryBySlug } from '../data/categories'
-import { eventById } from '../data/events'
-import { venuesWith3D } from '../data/layouts'
-import { venueById } from '../data/venues'
+import { ErrorNote, Loading } from '../components/Feedback'
+import type { Category, EventDetail as Event } from '../lib/api'
 import { formatDate, formatINR, formatNumber, formatTime } from '../lib/format'
+import { useApi } from '../lib/useApi'
 import NotFound from './NotFound'
 
 // The 3D code (three.js) is large, so it only downloads when an event page needs it.
@@ -14,18 +13,22 @@ const VenueViewer = lazy(() => import('../venue3d/VenueViewer'))
 
 export default function EventDetail() {
   const { id = '' } = useParams()
-  const event = eventById[id]
-  if (!event) return <NotFound />
-  const venue = venueById[event.venueId]
+  const { data: event, error, loading } = useApi<Event>(`/events/${id}`)
+  const categories = useApi<Category[]>('/categories')
+  if (error && 'status' in error && error.status === 404) return <NotFound />
+  if (error) return <ErrorNote error={error} />
+  if (loading || !event) return <Loading />
+  const venue = event.venue
   const isDemo = event.sourceType === 'demo'
-  const has3D = venuesWith3D.has(venue.id)
+  const has3D = venue.hasLayout
+  const categoryName = categories.data?.find((c) => c.slug === event.category)?.name ?? ''
 
   return (
     <div className="space-y-8">
       <header>
         <Link to="/events" className="text-sm text-muted hover:text-white">← All events</Link>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <span className="text-sm text-accent">{categoryBySlug[event.category].name}</span>
+          <span className="text-sm text-accent">{categoryName}</span>
           {isDemo && <DemoBadge label="Demo event, not a real fixture" />}
         </div>
         <h1 className="mt-2 text-3xl font-bold">{event.title}</h1>
@@ -85,7 +88,7 @@ export default function EventDetail() {
   )
 }
 
-function Fact({ label, value, note }: { label: string; value?: string; note?: string }) {
+function Fact({ label, value, note }: { label: string; value?: string | null; note?: string | null }) {
   return (
     <div>
       <dt className="text-muted">{label}</dt>
