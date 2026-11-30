@@ -13,5 +13,7 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': { target: apiTarget, changeOrigin: true } },
   },
+  // three.js makes the 3D chunk about 1 MB (about 270 kB gzipped). It loads only on event pages.
+  build: { chunkSizeWarningLimit: 1200 },
   test: { environment: 'node' },
 })
