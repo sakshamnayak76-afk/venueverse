@@ -1,0 +1,39 @@
+# Starts the whole local stack:  docker compose up --build
+services:
+  db:
+    image: pgvector/pgvector:pg16      # PostgreSQL 16 with the pgvector extension (for the AI agent later)
+    environment:
+      POSTGRES_USER: venueverse
+      POSTGRES_PASSWORD: venueverse
+      POSTGRES_DB: venueverse
+    ports: ["5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U venueverse"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine              # optional now; used later for rate limits and caching
+    
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://venueverse:venueverse@db:5432/venueverse
+    ports: ["8000:8000"]
+    volumes: ["./backend:/app"]        # code changes reload without rebuilding
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      db: { condition: service_healthy }
+
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_PROXY: http://backend:8000
+    ports: ["5173:5173"]
+    volumes: ["./frontend:/app", "/app/node_modules"]
+    depends_on: [backend]
+
+volumes:
+  pgdata:

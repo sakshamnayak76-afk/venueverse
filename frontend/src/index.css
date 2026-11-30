@@ -1,0 +1,13 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0b0f1a; color: #e6e9f2; }
+body { margin: 0; }
+.page { max-width: 560px; margin: 10vh auto; padding: 0 20px; }
+h1 { margin: 0; font-size: 2.2rem; letter-spacing: 0.02em; }
+.tag { color: #8b93a7; margin-top: 6px; }
+.card { margin-top: 28px; border: 1px solid #1f2740; border-radius: 12px; background: #11172a; }
+.row { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #1f2740; }
+.row:last-child { border-bottom: none; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #e05555; }
+.dot.ok { background: #3ccf7a; }
+.label { flex: 1; }
+.detail { color: #8b93a7; font-size: 0.9rem; }
+.hint { color: #8b93a7; font-size: 0.9rem; margin-top: 16px; }
