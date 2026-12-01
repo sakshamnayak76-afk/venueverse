@@ -82,7 +82,7 @@ async def get_layout(venue_id: str, db: DB):
         "seatTotal": len(seat_list),
         **v.layout,
         "sections": [
-            {"id": s.code, "name": s.name, "level": s.level, "tier": s.tier, "premium": s.premium, "seatCount": s.seat_count,
+            {"id": s.code, "name": s.name, "level": s.level, "tier": s.tier, "premium": s.premium, "standing": s.standing, "seatCount": s.seat_count,
              "center": s.center, "camera": s.camera}
             for s in v.sections
         ],

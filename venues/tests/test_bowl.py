@@ -9,12 +9,28 @@ class BowlLayoutTests(unittest.TestCase):
 
     def test_never_exceeds_verified_capacity(self):
         for spec, layout in self.layouts:
-            self.assertLessEqual(layout["seatTotal"], spec.capacity, spec.venue_id)
+            seated = sum(s["seatCount"] for s in layout["sections"] if not s["standing"])
+            self.assertLessEqual(seated, spec.capacity, spec.venue_id)  # seats vs published seating capacity
+            self.assertLessEqual(layout["seatTotal"], spec.max_total or spec.capacity, spec.venue_id)
             self.assertEqual(layout["seatTotal"], len(layout["seats"]))
 
     def test_fills_most_of_the_capacity(self):
         for spec, layout in self.layouts:
-            self.assertGreater(layout["seatTotal"], spec.capacity * 0.9, spec.venue_id)
+            seated = sum(s["seatCount"] for s in layout["sections"] if not s["standing"])
+            self.assertGreater(seated, spec.capacity * 0.9, spec.venue_id)
+
+    def test_salt_lake_vip_box_has_240_seats(self):
+        layout = next(lay for spec, lay in self.layouts if spec.venue_id == "salt-lake-stadium")
+        self.assertEqual(sum(s["seatCount"] for s in layout["sections"] if s["tier"] == "VIP box"), 240)
+
+    def test_concert_standing_zones_face_the_stage(self):
+        spec, layout = next((sp, lay) for sp, lay in self.layouts if sp.venue_id == "jln-stadium-delhi")
+        zones = [s for s in layout["sections"] if s["standing"]]
+        self.assertEqual({z["tier"] for z in zones}, {"Fan pit", "Field standing"})
+        standing_ids = {layout["sections"].index(z) for z in zones}
+        spots = [s for s in layout["seats"] if s[0] in standing_ids]
+        self.assertTrue(all(s[1] == "GA" and s[4] == 0 for s in spots))  # on the field, entry tickets
+        self.assertTrue(all(s[3] > spec.focus[0] for s in spots))       # all in front of the stage
 
     def test_seat_ids_are_unique(self):
         for _, layout in self.layouts:

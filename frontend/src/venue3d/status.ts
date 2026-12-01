@@ -7,4 +7,5 @@ export const COLORS = {
   premium: '#f08a3c', // courtside / premium seats, like the orange suites in the Reel
   booked: '#262d40',
   selected: '#ffd166',
+  standing: '#22b8a6', // concert standing zones (entry tickets)
 }

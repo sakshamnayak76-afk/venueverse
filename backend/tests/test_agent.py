@@ -115,3 +115,15 @@ def test_rate_limit(client, monkeypatch):
     codes = [client.post(f"{API}/agent/chat", json={"message": "hello"}).status_code for _ in range(3)]
     assert codes == [200, 200, 429]
     agent_api._recent.clear()
+
+
+def test_city_search_matches_partial_names(client):
+    d = client.post(f"{API}/agent/chat", json={"message": "kabaddi in Delhi, best view"}).json()
+    assert d["recommendations"] and all(r["city"] == "New Delhi" for r in d["recommendations"])
+    assert d["recommendations"][0]["sectionName"].startswith("Mat-side")
+
+
+def test_concert_recommends_the_standing_fan_pit_for_a_close_view(client):
+    d = client.post(f"{API}/agent/chat", json={"message": "2 tickets for the concert in New Delhi, close to the stage"}).json()
+    top = d["recommendations"][0]
+    assert top["sectionName"] == "Fan pit (standing)" and "standing places left" in top["why"]

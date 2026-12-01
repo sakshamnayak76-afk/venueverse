@@ -13,6 +13,7 @@ import { formatINR, formatNumber } from '../lib/format'
 import { useApi } from '../lib/useApi'
 import Bowl from './Bowl'
 import CricketGround from './CricketGround'
+import { ConcertStage, FootballPitch, KabaddiCourt } from './Pitches'
 import Court from './Court'
 import HoldTimer from './HoldTimer'
 import Seats from './Seats'
@@ -72,6 +73,15 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
   const price = useMemo(() => Object.fromEntries(tiers.map((t) => [t.name, t.pricePaise])), [tiers])
 
   const view = useMemo(() => overviewFor(layout), [layout])
+  const [seatedTotal, standingTotal] = useMemo(() => {
+    let seated = 0
+    let standing = 0
+    for (const sec of layout?.sections ?? []) {
+      if (sec.standing) standing += sec.seatCount
+      else seated += sec.seatCount
+    }
+    return [seated, standing]
+  }, [layout])
 
   const statuses = useMemo<SeatStatus[]>(() => {
     if (!layout) return []
@@ -99,9 +109,13 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
     setActive(sec)
   }
   const flySeat = (i: number) => {
-    const [x, y, z] = seatInfo(i).position
-    // Eye height of a seated adult (about 1.15 m above the seat's tread), looking at centre court.
-    controls.current?.setLookAt(x * 0.995, y + 1.15, z * 0.995, 0, 1.2, 0, true)
+    const info = seatInfo(i)
+    const [x, y, z] = info.position
+    const [fx, fz] = layout!.field.focus ?? [0, 0]
+    // Eye height: about 1.15 m above the tread when seated, 1.65 m when standing. Look at the
+    // field centre, or the stage at a concert.
+    const eye = info.section.standing ? 1.65 : 1.15
+    controls.current?.setLookAt(x + (fx - x) * 0.005, y + eye, z + (fz - z) * 0.005, fx, info.section.standing ? 4 : 1.2, fz, true)
     setMode('seat')
     setActive(layout!.seats[i][0])
   }
@@ -124,6 +138,14 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
     }
     if (hold) {
       setNotice('Release your hold to change seats.')
+      return
+    }
+    if (layout!.sections[sec].standing) {
+      // Standing zones sell entry: clicking anywhere in the zone adds the next free spot.
+      const next = layout!.seats.findIndex((st, j) => st[0] === sec && statuses[j] === 'available' && !selected.includes(j))
+      if (next < 0) setNotice('This standing zone is sold out.')
+      else if (selected.length >= MAX_SELECTION) setNotice(`You can pick up to ${MAX_SELECTION} tickets.`)
+      else setSelected((cur) => [...cur, next])
       return
     }
     if (statuses[i] === 'booked' && !selected.includes(i)) {
@@ -262,11 +284,7 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
             maxPolarAngle={Math.PI / 2.05}
             smoothTime={0.6}
           />
-          {layout.field.kind === 'cricket' ? (
-            <CricketGround length={layout.field.length} width={layout.field.width} />
-          ) : (
-            <Court length={layout.field.length} width={layout.field.width} />
-          )}
+          <Field layout={layout} />
           <Bowl rings={layout.rings} power={layout.shapePower} />
           <Seats
             layout={layout}
@@ -294,7 +312,8 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
         {/* Overlays */}
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2">
           <span className="pointer-events-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-line bg-ink/80 px-3 py-1 text-xs text-muted" title={layout.notes}>
-            <Info className="size-3.5" aria-hidden /> Approximate layout · {formatNumber(layout.seatTotal)} of {formatNumber(layout.capacity)} seats
+            <Info className="size-3.5" aria-hidden /> Approximate layout · {formatNumber(seatedTotal)} of {formatNumber(layout.capacity)} seats
+            {standingTotal > 0 && ` + ${formatNumber(standingTotal)} standing`}
             {availability.data && ` · ${formatNumber(availability.data.available)} available`}
           </span>
           <p className="rounded-md bg-ink/70 px-3 py-1.5 text-xs text-muted">
@@ -319,7 +338,7 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
       {/* Seat panel */}
       <aside className="flex flex-col rounded-xl border border-line bg-panel p-4">
         <h3 className="font-semibold">Your seats</h3>
-        <Legend />
+        <Legend standing={layout.sections.some((x) => x.standing)} />
         {selected.length === 0 ? (
           <p className="mt-4 text-sm text-muted">No seats yet. Fly into a block and click up to {MAX_SELECTION} seats.</p>
         ) : (
@@ -331,7 +350,7 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-medium">{s.section.name}</p>
-                      <p className="text-muted">Row {s.row} · Seat {s.number}</p>
+                      <p className="text-muted">{s.row === 'GA' ? `Standing entry #${s.number}` : `Row ${s.row} · Seat ${s.number}`}</p>
                     </div>
                     {!hold && (
                       <button aria-label="Remove seat" onClick={() => setSelected((c) => c.filter((x) => x !== i))} className="text-muted hover:text-white">
@@ -399,10 +418,11 @@ export default function VenueViewer({ eventId, venueId, tiers, isDemo }: Props) 
   )
 }
 
-function Legend() {
+function Legend({ standing }: { standing: boolean }) {
   const items = [
     ['Available', COLORS.available],
     ['Premium', COLORS.premium],
+    ...(standing ? [['Standing', COLORS.standing]] : []),
     ['Selected', COLORS.selected],
     ['Booked', COLORS.booked],
   ]
@@ -423,4 +443,22 @@ function Placeholder({ text }: { text: string }) {
       {text}
     </div>
   )
+}
+
+/** Draws the playing area for the venue type: court, cricket ground, football pitch or concert stage. */
+function Field({ layout }: { layout: VenueLayout }) {
+  const f = layout.field
+  const props = { length: f.length, width: f.width }
+  switch (f.kind) {
+    case 'cricket':
+      return <CricketGround {...props} />
+    case 'football':
+      return <FootballPitch {...props} apron={f.apron} track={f.track} power={layout.shapePower} />
+    case 'kabaddi':
+      return <KabaddiCourt {...props} />
+    case 'concert':
+      return <ConcertStage {...props} apron={f.apron} track={f.track} power={layout.shapePower} focus={f.focus ?? [0, 0]} />
+    default:
+      return <Court {...props} />
+  }
 }

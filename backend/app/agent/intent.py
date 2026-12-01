@@ -30,7 +30,8 @@ class Intent(BaseModel):
 def parse_rules(text: str, known_cities: list[str]) -> Intent:
     t = text.lower()
     category = next((c for c, words in CATEGORY_WORDS.items() if any(w in t for w in words)), None)
-    city = next((c for c in known_cities if c.lower() in t), None)
+    # Longest match first, so "Navi Mumbai" beats "Mumbai". Search later matches partial names.
+    city = next((c for c in sorted(known_cities, key=len, reverse=True) if c.lower() in t), None)
 
     budget = None
     m = re.search(r"(?:₹|rs\.?|inr|rupees?)\s*([\d,]+(?:\.\d+)?)\s*(k)?", t) or re.search(

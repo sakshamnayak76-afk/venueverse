@@ -8,6 +8,7 @@ export type Section = {
   level: number
   tier: string // matches an event price tier name, e.g. "Lower"
   premium?: boolean // courtside, pavilion, corporate boxes: drawn in orange
+  standing?: boolean // concert standing zone: sold as entry, not by seat
   seatCount: number
   center?: [number, number, number]
   camera?: { position: [number, number, number]; target: [number, number, number] }
@@ -23,7 +24,16 @@ export type VenueLayout = {
   capacity: number
   capacitySource: string
   seatTotal: number
-  field: { kind?: 'basketball' | 'cricket'; name: string; length: number; width: number; apron: number; source: string }
+  field: {
+    kind?: 'basketball' | 'cricket' | 'football' | 'kabaddi' | 'concert'
+    name: string
+    length: number
+    width: number
+    apron: number
+    source: string
+    focus?: [number, number] // what spectators look at: field centre, or the stage
+    track?: boolean // athletics track around the pitch
+  }
   shapePower: number
   rings: Ring[]
   sections: Section[]

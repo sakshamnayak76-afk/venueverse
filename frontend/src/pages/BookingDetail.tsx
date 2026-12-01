@@ -35,8 +35,8 @@ export default function BookingDetail() {
           <article key={t.id} className="ticket rounded-xl border border-line bg-panel p-5">
             <p className="text-xs uppercase tracking-widest text-accent">VenueVerse ticket</p>
             <p className="mt-2 font-semibold">{t.section}</p>
-            <p className="text-sm text-muted">Row {t.row} · Seat {t.number} · {t.tier}</p>
-            <div className="mt-4 overflow-hidden rounded-lg bg-white p-2 [&_svg]:mx-auto [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:max-w-56" aria-label={`QR code for row ${t.row} seat ${t.number}`}
+            <p className="text-sm text-muted">{t.row === 'GA' ? `Standing entry #${t.number}` : `Row ${t.row} · Seat ${t.number}`} · {t.tier}</p>
+            <div className="mt-4 overflow-hidden rounded-lg bg-white p-2 [&_svg]:mx-auto [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:max-w-56" aria-label={t.row === 'GA' ? `QR code for standing entry ${t.number}` : `QR code for row ${t.row} seat ${t.number}`}
               dangerouslySetInnerHTML={{ __html: t.qrSvg }} />
             <div className="mt-4 flex justify-between text-sm">
               <span>{t.holderName}</span>

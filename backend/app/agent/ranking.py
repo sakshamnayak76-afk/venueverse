@@ -27,7 +27,7 @@ def score(o: Option, intent: Intent, max_price: int) -> float:
     if "cheap" in intent.preferences and "view" not in intent.preferences:
         w_view = 0.3
     elif "view" in intent.preferences and "cheap" not in intent.preferences:
-        w_view = 0.8
+        w_view = 0.9  # an explicit "good view" request should clearly beat price
     else:
         w_view = 0.5
     return w_view * o.view_score + (1 - w_view) * price_score

@@ -9,6 +9,7 @@ seed/layouts/<venue>.layout.json, made by venues/generators/bowl.py.
 """
 import argparse
 import asyncio
+import gzip
 import json
 from datetime import date, datetime
 from pathlib import Path
@@ -33,7 +34,10 @@ from app.models import (
 SEED = Path(__file__).resolve().parents[1] / "seed"
 
 # Demo only: share of seats shown as already booked, until real bookings exist (Phase 6).
-DEMO_BOOKED_SHARE = {"Courtside": 0.45, "Lower": 0.25, "Upper": 0.15}
+DEMO_BOOKED_SHARE = {
+    "Courtside": 0.45, "Mat-side": 0.45, "Pavilion": 0.35, "Corporate box": 0.4, "VIP box": 0.5, "VIP": 0.35,
+    "Premium": 0.3, "Fan pit": 0.4, "Lower": 0.25, "Upper": 0.15,
+}
 
 
 def hash01(text: str) -> float:
@@ -70,7 +74,10 @@ async def seed(if_empty: bool) -> None:
         cats = load("categories.json")
         s.add_all(Category(id=c["slug"], name=c["name"], tagline=c["tagline"], sort_order=i) for i, c in enumerate(cats))
 
-        layouts = {p.name.removesuffix(".layout.json"): json.loads(p.read_text()) for p in (SEED / "layouts").glob("*.layout.json")}
+        layouts = {
+            p.name.removesuffix(".layout.json.gz"): json.loads(gzip.decompress(p.read_bytes()))
+            for p in sorted((SEED / "layouts").glob("*.layout.json.gz"))
+        }
 
         for v in load("venues.json"):
             lay = layouts.get(v["id"])
@@ -82,6 +89,7 @@ async def seed(if_empty: bool) -> None:
                 layout=None if not lay else {
                     "sourceType": lay["sourceType"], "capacitySource": lay["capacitySource"], "field": lay["field"],
                     "shapePower": lay["shapePower"], "rings": lay["rings"], "notes": lay["notes"],
+                    "maxTotal": lay.get("maxTotal"), "maxTotalSource": lay.get("maxTotalSource"),
                 },
             ))
         await s.flush()
@@ -93,7 +101,7 @@ async def seed(if_empty: bool) -> None:
             for i, sec in enumerate(lay["sections"]):
                 row = Section(
                     venue_id=venue_id, code=sec["id"], name=sec["name"], level=sec["level"], tier=sec["tier"],
-                    premium=sec.get("premium", False),
+                    premium=sec.get("premium", False), standing=sec.get("standing", False),
                     seat_count=sec["seatCount"], center=sec.get("center"), camera=sec.get("camera"), sort_index=i,
                 )
                 s.add(row)

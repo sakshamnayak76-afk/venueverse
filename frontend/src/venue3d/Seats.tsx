@@ -56,9 +56,12 @@ export default function Seats(props: Props) {
   useLayoutEffect(() => {
     const mesh = ref.current!
     const o = new Object3D()
-    layout.seats.forEach(([, , , x, y, z, yaw], i) => {
+    layout.seats.forEach(([sec, , , x, y, z, yaw], i) => {
       o.position.set(x, y, z)
       o.rotation.set(0, yaw, 0)
+      // Standing spots are drawn as flat floor markers, not chairs.
+      if (layout.sections[sec].standing) o.scale.set(1.1, 0.08, 1.1)
+      else o.scale.set(1, 1, 1)
       o.updateMatrix()
       mesh.setMatrixAt(i, o.matrix)
     })
@@ -109,6 +112,7 @@ export default function Seats(props: Props) {
       const s = layout.sections[sec]
       if (selected.has(i)) c.set(COLORS.selected)
       else if (statuses[i] === 'booked') c.set(COLORS.booked)
+      else if (s.standing) c.set(COLORS.standing)
       else c.set(s.premium || s.tier === 'Courtside' ? COLORS.premium : COLORS.available)
       // Focus: dim every block except the one you flew into; lighten the hovered block.
       if (activeSection !== null && sec !== activeSection) c.lerp(dark, 0.55)

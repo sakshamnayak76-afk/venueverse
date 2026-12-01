@@ -150,8 +150,10 @@ def why(p: tools.Option, i: Intent) -> str:
         left = i.budget_paise - ranking.total_for(p, i)
         if left >= 0:
             parts.append(f"{rupees(left)} under budget")
-    if p.best_block:
+    if p.best_block and p.best_row:
         parts.append(f"{p.best_block} seats together in Row {p.best_row}")
+    elif p.best_block:
+        parts.append(f"{p.best_block:,} standing places left")
     if p.view_score is not None:
         parts.append(f"view {p.view_score}/100 (estimate)")
     return "; ".join(parts)

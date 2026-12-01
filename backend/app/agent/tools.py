@@ -47,7 +47,7 @@ async def search_events(db: AsyncSession, category: str | None, city: str | None
         if category:
             stmt = stmt.where(Event.category_id == category)
         if city:
-            stmt = stmt.where(Venue.city.ilike(city))
+            stmt = stmt.where(Venue.city.ilike(f"%{city}%"))  # "Delhi" also finds "New Delhi"
         if query:
             stmt = stmt.where(Event.title.ilike(f"%{query}%") | Venue.name.ilike(f"%{query}%"))
     rows = (await db.scalars(stmt.where(Event.starts_at > utcnow()).limit(limit))).all()
@@ -56,7 +56,8 @@ async def search_events(db: AsyncSession, category: str | None, city: str | None
 
 
 async def options_for(db: AsyncSession, hit: EventHit) -> list[Option]:
-    event = await db.scalar(select(Event).where(Event.id == hit.id).options(selectinload(Event.tiers)))
+    event = await db.scalar(select(Event).where(Event.id == hit.id)
+                            .options(selectinload(Event.tiers), selectinload(Event.venue)))
     price = {t.tier: t.price_paise for t in event.tiers}
     if not hit.has_layout:
         return [Option(hit, t.tier, t.price_paise, notes=["seat-level availability not mapped for this venue yet"])
@@ -77,8 +78,12 @@ async def options_for(db: AsyncSession, hit: EventHit) -> list[Option]:
     for sec_id, row, num in free:
         by_section.setdefault(sec_id, {}).setdefault(row, []).append(num)
 
-    # View estimate: closer to the centre and more side-on scores higher (labelled as an estimate).
-    dists = [math.hypot(s.center[0], s.center[2]) for s in sections if s.center]
+    # View estimate (labelled as an estimate): closer to the focus scores higher. The focus is the
+    # field centre, or the stage at a concert. For sports, side-on blocks score a little higher.
+    field = (event.venue.layout or {}).get("field", {})
+    fx, fz = (field.get("focus") or [0, 0])
+    concert = field.get("kind") == "concert"
+    dists = [math.hypot(s.center[0] - fx, s.center[2] - fz) for s in sections if s.center]
     dmin, dmax = min(dists), max(dists)
     options = []
     for s in sections:
@@ -92,12 +97,16 @@ async def options_for(db: AsyncSession, hit: EventHit) -> list[Option]:
             if nums and longest > best_block:
                 best_block, best_row = longest, row
         cx, _, cz = s.center
-        d = math.hypot(cx, cz)
+        d = math.hypot(cx - fx, cz - fz)
         closeness = 1 - (d - dmin) / (dmax - dmin or 1)
-        side_on = abs(cz) / (d or 1)
-        options.append(Option(
-            hit, s.tier, price.get(s.tier, 0), s.code, s.name, sum(len(v) for v in rows.values()),
-            best_block, best_row, round(70 * closeness + 30 * side_on),
-            notes=["view score estimated from seat position (distance to the court, side-on angle)"],
-        ))
+        seats_left = sum(len(v) for v in rows.values())
+        if s.standing:  # standing zones sell entry, so "seats together" doesn't apply
+            best_block, best_row = seats_left, None
+        if concert:
+            view, note = round(100 * closeness), "view score estimated from distance to the stage"
+        else:
+            view = round(70 * closeness + 30 * abs(cz) / (math.hypot(cx, cz) or 1))
+            note = "view score estimated from seat position (distance to the field, side-on angle)"
+        options.append(Option(hit, s.tier, price.get(s.tier, 0), s.code, s.name, seats_left,
+                              best_block, best_row, view, notes=[note]))
     return options

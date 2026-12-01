@@ -67,6 +67,7 @@ class Section(Base):
     level: Mapped[int] = mapped_column(Integer)
     tier: Mapped[str] = mapped_column(String(64))  # matches TicketPricing.tier
     premium: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # courtside, pavilion, boxes
+    standing: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # concert standing zone
     seat_count: Mapped[int] = mapped_column(Integer)
     center: Mapped[list[float] | None] = mapped_column(JSON)
     camera: Mapped[dict | None] = mapped_column(JSON)
